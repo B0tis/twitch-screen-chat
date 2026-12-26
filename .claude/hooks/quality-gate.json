@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "syntax",
+      "files": ["{src,scripts}/**/*.{js,cjs}"],
+      "passFiles": true,
+      "run": [
+        "node",
+        "-e",
+        "let bad=0;for(const f of process.argv.slice(1))bad|=require('child_process').spawnSync(process.execPath,['--check',f],{stdio:'inherit'}).status;process.exit(bad)"
+      ]
+    },
+    {
+      "name": "tests",
+      "files": ["{src,test}/**/*.{js,cjs}", "package.json"],
+      "run": ["npm", "test"],
+      "needs": "node_modules",
+      "setup": "npm install"
+    }
+  ]
+}
