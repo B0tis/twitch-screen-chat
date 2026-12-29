@@ -240,8 +240,9 @@ export class YouTubeChat {
     // pages opened by channel id (/channel/UC…) only have isLive
     const live = /"isLive(?:Now)?":true/.test(html);
     if (target.videoId) {
-      const noSuchVideo = /"playabilityStatus":\{"status":"ERROR"/.test(html);
-      return noSuchVideo && target.path ? this.findVideo({ path: target.path }) : { videoId: target.videoId, title, live };
+      if (!/"playabilityStatus":\{"status":"ERROR"/.test(html)) return { videoId: target.videoId, title, live };
+      if (target.path) return this.findVideo({ path: target.path });
+      throw new Error('not-found');
     }
     if (/"(?:status|errorCode)":"(?:ERROR|NOT_FOUND)"/.test(html) && !/"videoId"/.test(html)) throw new Error('not-found');
     const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/);

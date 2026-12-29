@@ -176,6 +176,7 @@ test('YouTubeChat finds the live stream for channel ids and 11 character names',
   assert.deepEqual(await find('youtube.com/channel/UCabc'), { videoId: 'abcdefghijk', title: 'Stream', live: true });
   assert.equal(await find('youtube.com/channel/UCsoon'), null);
   assert.deepEqual(await find('ElevenChars'), { videoId: 'abcdefghijk', title: 'Stream', live: true });
+  await assert.rejects(find('https://youtu.be/ElevenChars'), /not-found/);
   assert.deepEqual(await find('abcdefghijk'), { videoId: 'abcdefghijk', title: 'Video', live: false });
 });
 
