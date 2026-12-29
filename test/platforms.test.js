@@ -173,10 +173,28 @@ test('YouTubeChat finds the live stream for channel ids and 11 character names',
   };
   const yt = new YouTubeChat({ fetch, onEvent() {}, onStatus() {} });
   const find = (input) => yt.findVideo(parseYouTubeInput(input));
-  assert.deepEqual(await find('youtube.com/channel/UCabc'), { videoId: 'abcdefghijk', title: 'Stream' });
+  assert.deepEqual(await find('youtube.com/channel/UCabc'), { videoId: 'abcdefghijk', title: 'Stream', live: true });
   assert.equal(await find('youtube.com/channel/UCsoon'), null);
-  assert.deepEqual(await find('ElevenChars'), { videoId: 'abcdefghijk', title: 'Stream' });
-  assert.deepEqual(await find('abcdefghijk'), { videoId: 'abcdefghijk', title: 'Video' });
+  assert.deepEqual(await find('ElevenChars'), { videoId: 'abcdefghijk', title: 'Stream', live: true });
+  assert.deepEqual(await find('abcdefghijk'), { videoId: 'abcdefghijk', title: 'Video', live: false });
+});
+
+test('YouTubeChat tells an ended video from a live stream without chat', async (t) => {
+  const statuses = [];
+  const watch = (id, live) => `<link rel="canonical" href="https://www.youtube.com/watch?v=${id}">"videoDetails":{${live ? '"isLive":true,' : ''}"isLiveContent":true}`;
+  const pages = { '/watch?v=ended-video': watch('ended-video', false), '/watch?v=nochat-live': watch('nochat-live', true) };
+  const fetch = async (url) => {
+    const { pathname, search } = new URL(url);
+    return { ok: true, text: async () => pages[pathname + search] ?? '<html></html>' };
+  };
+  const yt = new YouTubeChat({ fetch, onEvent() {}, onStatus: (s) => statuses.push(s) });
+  t.after(() => yt.stop());
+  yt.start('https://youtu.be/ended-video');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(statuses.at(-1), { status: 'offline' });
+  yt.start('https://youtu.be/nochat-live');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(statuses.at(-1), { status: 'error', detail: 'no-chat' });
 });
 
 test('TikTok chatParts places sticker emotes at their index', () => {

@@ -232,20 +232,21 @@ export class YouTubeChat {
     return res.text();
   }
 
-  /** Finds the running live stream of a channel: { videoId, title }, or null when the channel is offline. */
+  /** Finds the running live stream of a channel: { videoId, title, live }, or null when the channel is offline. */
   async findVideo(target) {
     const url = target.videoId ? `https://www.youtube.com/watch?v=${target.videoId}` : `https://www.youtube.com${target.path}/live`;
     const html = await this.get(url);
     const title = decodeEntities(html.match(/<meta name="title" content="([^"]*)"/)?.[1] ?? '');
+    // pages opened by channel id (/channel/UC…) only have isLive
+    const live = /"isLive(?:Now)?":true/.test(html);
     if (target.videoId) {
       const noSuchVideo = /"playabilityStatus":\{"status":"ERROR"/.test(html);
-      return noSuchVideo && target.path ? this.findVideo({ path: target.path }) : { videoId: target.videoId, title };
+      return noSuchVideo && target.path ? this.findVideo({ path: target.path }) : { videoId: target.videoId, title, live };
     }
     if (/"(?:status|errorCode)":"(?:ERROR|NOT_FOUND)"/.test(html) && !/"videoId"/.test(html)) throw new Error('not-found');
     const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/);
-    // pages opened by channel id (/channel/UC…) only have isLive
-    if (!canonical || !/"isLive(?:Now)?":true/.test(html)) return null;
-    return { videoId: canonical[1], title };
+    if (!canonical || !live) return null;
+    return { videoId: canonical[1], title, live };
   }
 
   async connect(run) {
@@ -263,15 +264,15 @@ export class YouTubeChat {
         this.later(run, OFFLINE_RETRY_MS, () => this.connect(run));
         return;
       }
-      const { videoId, title } = video;
+      const { videoId, title, live } = video;
       const html = await this.get(`https://www.youtube.com/live_chat?is_popout=1&v=${videoId}`);
       if (!this.alive(run)) return;
       const key = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
       const clientVersion = html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/)?.[1] ?? '2.20250101.00.00';
       const chat = extractInitialData(html)?.contents?.liveChatRenderer;
       if (!key || !chat) {
-        // live without chat (disabled or members only)
-        this.onStatus({ status: 'error', detail: 'no-chat' });
+        // live without chat (disabled or members only), or a video that is over
+        this.onStatus(live ? { status: 'error', detail: 'no-chat' } : { status: 'offline' });
         this.later(run, OFFLINE_RETRY_MS, () => this.connect(run));
         return;
       }
