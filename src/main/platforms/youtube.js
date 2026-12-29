@@ -161,7 +161,7 @@ function parseItem(item) {
   if (gift) {
     const h = gift.header?.liveChatSponsorshipsHeaderRenderer ?? {};
     const a = { ...base({ ...h, id: gift.id, authorExternalChannelId: gift.authorExternalChannelId }) };
-    return { ...a, event: `${a.displayName} ${simple(h.primaryText) || 'hat Mitgliedschaften verschenkt'}`, parts: [] };
+    return { ...a, event: `${a.displayName} ${simple(h.primaryText).replace(/^Hat /, 'hat ') || 'hat Mitgliedschaften verschenkt'}`, parts: [] };
   }
   return null;
 }
