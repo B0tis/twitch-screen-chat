@@ -223,3 +223,54 @@ test('platform helpers in the settings', () => {
   assert.deepEqual(activePlatforms(s), ['twitch', 'tiktok']);
   assert.deepEqual(normalizeSettings({}).platforms, { youtube: '', tiktok: '' });
 });
+
+test('TikTokChat skips old and already shown messages that TikTok replays on connect', async (t) => {
+  const events = [];
+  let handlers = {};
+  const lib = {
+    WebcastEvent: { CHAT: 'chat' },
+    TikTokLiveConnection: class {
+      constructor() { handlers = {}; }
+      on(name, fn) { handlers[name] = fn; }
+      async connect() {}
+      async disconnect() {}
+    },
+  };
+  const now = Date.now();
+  const say = (msgId, secondsAgo) => handlers.chat({ common: { msgId, createTime: String(now - secondsAgo * 1000) }, user: { userId: '7' }, comment: 'hi' });
+  const tick = () => new Promise((r) => setTimeout(r, 10));
+  const tt = new TikTokChat({ loadLibrary: async () => lib, onEvent: (e) => events.push(e), onStatus() {} });
+  t.after(() => tt.stop());
+  tt.start('someone');
+  await tick();
+  say('old', 400);
+  say('recent', 30);
+  say('live', -1);
+  assert.deepEqual(events.map((e) => [e.id, Boolean(e.history)]), [['recent', true], ['live', false]]);
+
+  handlers.disconnected();
+  tt.connect(tt.run);
+  await tick();
+  say('recent', 30);
+  say('live', -1);
+  say('new', -2);
+  assert.deepEqual(events.map((e) => e.id), ['recent', 'live', 'new']);
+});
+
+test('YouTubeChat does not repeat shown messages after a reconnect', async (t) => {
+  const events = [];
+  const now = Date.now() * 1000;
+  let items = [textItem({ id: 'a', timestampUsec: String(now - 20e6) }), textItem({ id: 'b', timestampUsec: String(now - 10e6) })];
+  const page = '<link rel="canonical" href="https://www.youtube.com/watch?v=abcdefghijk">"isLiveNow":true,"INNERTUBE_API_KEY":"KEY"<script>var ytInitialData = {"contents":{"liveChatRenderer":{"continuations":[{"timedContinuationData":{"continuation":"c0"}}]}}};</script>';
+  const fetch = async (url, opts) => (opts?.method === 'POST'
+    ? { ok: true, json: async () => ({ continuationContents: { liveChatContinuation: { actions: items, continuations: [{ timedContinuationData: { continuation: 'c1' } }] } } }) }
+    : { ok: true, text: async () => page });
+  const yt = new YouTubeChat({ fetch, onEvent: (e) => events.push(e), onStatus() {} });
+  t.after(() => yt.stop());
+  yt.start('@on');
+  await new Promise((r) => setTimeout(r, 20));
+  items = [...items, textItem({ id: 'c', timestampUsec: String(now - 5e6) })];
+  yt.connect(yt.run);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(events.map((e) => e.id), ['a', 'b', 'c']);
+});
