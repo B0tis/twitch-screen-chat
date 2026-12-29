@@ -199,6 +199,7 @@ export class YouTubeChat {
     this.fetch = (...args) => fetchImpl(...args);
     this.input = '';
     this.run = 0; // increments on every start/stop so stale loops end themselves
+    this.shownUntil = 0; // time of the newest message shown, so a reconnect doesn't repeat any
     this.timer = null;
   }
 
@@ -206,6 +207,7 @@ export class YouTubeChat {
     this.stop();
     this.input = String(input ?? '').trim();
     if (!this.input) return;
+    this.shownUntil = 0;
     const run = ++this.run;
     this.connect(run);
   }
@@ -215,6 +217,11 @@ export class YouTubeChat {
     clearTimeout(this.timer);
     this.timer = null;
     this.onStatus({ status: 'idle' });
+  }
+
+  emit(ev) {
+    this.shownUntil = Math.max(this.shownUntil, ev.timestamp ?? 0);
+    this.onEvent(ev);
   }
 
   alive(run) {
@@ -308,10 +315,10 @@ export class YouTubeChat {
         // the first answer replays the chat history: only show the last few recent
         // messages, so a quiet chat still shows right away that the connection works
         const now = Date.now();
-        const recent = events.filter((e) => e.type === 'message' && !e.event && e.timestamp && now - e.timestamp < HISTORY_MAX_AGE_MS);
-        for (const ev of recent.slice(-HISTORY_COUNT)) this.onEvent({ ...ev, history: true });
+        const recent = events.filter((e) => e.type === 'message' && !e.event && e.timestamp > this.shownUntil && now - e.timestamp < HISTORY_MAX_AGE_MS);
+        for (const ev of recent.slice(-HISTORY_COUNT)) this.emit({ ...ev, history: true });
       } else {
-        for (const ev of events) this.onEvent(ev);
+        for (const ev of events) this.emit(ev);
       }
       // YouTube suggests up to 10 s; poll faster so the overlay keeps up with the stream
       const wait = Math.min(Math.max(next.timeoutMs, 1000), 2500);

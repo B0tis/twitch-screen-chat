@@ -3,6 +3,9 @@
 // sign the connection.
 
 const OFFLINE_RETRY_MS = 60_000;
+// right after connecting TikTok replays the last messages, in a quiet chat many minutes old
+const REPLAY_MS = 5_000;
+const HISTORY_MAX_AGE_MS = 120_000;
 
 const nameOf = (user) => user?.nickname || user?.uniqueId || user?.displayId || 'TikTok';
 const loginOf = (user) => (user?.uniqueId || user?.displayId || '').toLowerCase();
@@ -27,6 +30,7 @@ function base(data) {
     displayName: nameOf(user),
     roles: roles(data.userIdentity),
     badges: [],
+    ...(data.common?.createTime ? { timestamp: Number(data.common.createTime) } : {}),
   };
 }
 
@@ -88,12 +92,14 @@ export class TikTokChat {
     this.run = 0;
     this.timer = null;
     this.connection = null;
+    this.shownUntil = 0; // time of the newest message shown, so a reconnect doesn't repeat any
   }
 
   start(username) {
     this.stop();
     this.username = String(username ?? '').trim();
     if (!this.username) return;
+    this.shownUntil = 0;
     this.connect(++this.run);
   }
 
@@ -128,11 +134,20 @@ export class TikTokChat {
     const { TikTokLiveConnection, WebcastEvent, ControlEvent } = lib;
     const connection = new TikTokLiveConnection(this.username, { processInitialData: false, enableExtendedGiftInfo: false });
     this.connection = connection;
+    const shownBefore = this.shownUntil;
+    let connectedAt = Infinity;
     const emit = (map) => (data) => {
       if (run !== this.run) return;
       try {
         const ev = map(data);
-        if (ev) this.onEvent(ev);
+        if (!ev) return;
+        const now = Date.now();
+        if (ev.timestamp && now - connectedAt < REPLAY_MS) {
+          if (ev.timestamp <= shownBefore || now - ev.timestamp > HISTORY_MAX_AGE_MS) return;
+          if (ev.timestamp < connectedAt) ev.history = true;
+        }
+        this.shownUntil = Math.max(this.shownUntil, ev.timestamp ?? 0);
+        this.onEvent(ev);
       } catch (err) {
         console.warn('TikTok-Nachricht nicht lesbar:', err.message);
       }
@@ -159,6 +174,7 @@ export class TikTokChat {
     try {
       await connection.connect();
       if (run !== this.run) return;
+      connectedAt = Date.now();
       this.onStatus({ status: 'connected' });
     } catch (err) {
       if (run !== this.run) return;
