@@ -100,6 +100,35 @@ test('parseChatActions turns Super Chats and memberships into events', () => {
   assert.ok(member.roles.includes('subscriber'));
 });
 
+test('parseChatActions shows YouTube gifts with their icon', () => {
+  const gift = (over) => ({
+    addChatItemAction: {
+      item: {
+        giftMessageViewModel: {
+          id: 'g1',
+          authorName: { content: '@Zoe ', styleRuns: [{ startIndex: 0, length: 5 }] },
+          text: { content: 'Donut gesendet', styleRuns: [{ startIndex: 0, length: 14 }] },
+          giftImage: { sources: [{ url: '//img.example/donut.png=w480-h480', width: 480 }, { url: '//img.example/donut.png=w640-h640', width: 640 }] },
+          giftImageA11yLabel: '@Zoe hat ein Geschenk gesendet: „Donut“',
+          ...over,
+        },
+      },
+    },
+  });
+  const [full, bare] = parseChatActions([
+    gift(),
+    gift({ text: undefined, giftImage: undefined, giftImageA11yLabel: undefined }),
+    gift({ authorName: undefined }),
+  ]);
+  assert.deepEqual(full, {
+    type: 'message', platform: 'youtube', id: 'g1', userId: '@Zoe', displayName: 'Zoe', roles: [], badges: [],
+    event: 'Zoe hat ein Geschenk gesendet: „Donut“',
+    parts: [{ type: 'emote', name: 'Donut gesendet', url: 'https://img.example/donut.png=w480-h480' }],
+  });
+  assert.equal(bare.event, 'Zoe hat ein Geschenk gesendet');
+  assert.deepEqual(bare.parts, []);
+});
+
 test('nextContinuation reads every continuation kind', () => {
   assert.deepEqual(nextContinuation({ continuations: [{ invalidationContinuationData: { continuation: 'a', timeoutMs: 10000 } }] }), { token: 'a', timeoutMs: 10000 });
   assert.deepEqual(nextContinuation({ continuations: [{ timedContinuationData: { continuation: 'b', timeoutMs: 1500 } }] }), { token: 'b', timeoutMs: 1500 });

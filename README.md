@@ -17,7 +17,7 @@ Dieses Projekt ist eine eigenständige Neuentwicklung mit Electron und übernimm
 - **Emotes.** Twitch, 7TV, BetterTTV und FrankerFaceZ, jeweils global und kanalbezogen. Zero-Width-Emotes werden überlagert.
 - **7TV-Extras.** Namens-Paints, 7TV-Badges und Live-Übernahme neu hinzugefügter Kanal-Emotes.
 - **Klick-durchlässig.** Im gesperrten Zustand gehen Mausklicks direkt ans Spiel.
-- **Filter.** Befehle, Bots und einzelne Nutzer ausblenden. Subs, Raids, Super Chats, Mitgliedschaften und TikTok-Geschenke optional als Hinweis.
+- **Filter.** Befehle, Bots und einzelne Nutzer ausblenden. Subs, Raids, Super Chats, Mitgliedschaften sowie Geschenke auf YouTube und TikTok optional als Hinweis.
 - **Moderation.** Gelöschte Nachrichten und Timeouts verschwinden auch im Overlay, auf allen drei Plattformen.
 
 Der Chat wird anonym gelesen. Ein Login oder API-Schlüssel ist nicht nötig.
