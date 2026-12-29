@@ -107,6 +107,25 @@ test('nextContinuation reads every continuation kind', () => {
   assert.equal(nextContinuation(undefined), null);
 });
 
+test('gifted memberships read as one sentence after the name', () => {
+  const [ev] = parseChatActions([{
+    addChatItemAction: {
+      item: {
+        liveChatSponsorshipsGiftPurchaseAnnouncementRenderer: {
+          id: 'gm', authorExternalChannelId: 'UCzoe',
+          header: {
+            liveChatSponsorshipsHeaderRenderer: {
+              authorName: { simpleText: '@Zoe' },
+              primaryText: { runs: [{ text: 'Hat ' }, { text: '5' }, { text: ' Mitgliedschaften für „' }, { text: 'Kanal Hat' }, { text: '“ verschenkt' }] },
+            },
+          },
+        },
+      },
+    },
+  }]);
+  assert.equal(ev.event, 'Zoe hat 5 Mitgliedschaften für „Kanal Hat“ verschenkt');
+});
+
 test('extractInitialData finds the embedded chat data', () => {
   const html = '<script>window["ytInitialData"] = {"contents":{"liveChatRenderer":{"x":1}}};</script>';
   assert.deepEqual(extractInitialData(html), { contents: { liveChatRenderer: { x: 1 } } });
