@@ -151,6 +151,17 @@ function parseItem(item) {
     const a = base(r);
     return { ...a, event: `${a.displayName} hat einen Super Sticker für ${simple(r.purchaseAmountText)} geschickt`, parts: [] };
   }
+  if (item.giftMessageViewModel?.authorName?.content) {
+    const r = item.giftMessageViewModel;
+    const a = base({ id: r.id, authorName: { simpleText: r.authorName.content.trim() } });
+    const icon = r.giftImage?.sources?.[0]?.url;
+    return {
+      ...a,
+      // the label is a full sentence that starts with the @name
+      event: r.giftImageA11yLabel?.replace(/^@/, '') || `${a.displayName} hat ein Geschenk gesendet`,
+      parts: icon ? [{ type: 'emote', name: r.text?.content ?? '', url: icon.replace(/^\/\//, 'https://') }] : [],
+    };
+  }
   if (item.liveChatMembershipItemRenderer) {
     const r = item.liveChatMembershipItemRenderer;
     const a = base(r);
