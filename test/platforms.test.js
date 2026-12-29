@@ -216,9 +216,30 @@ test('TikTokChat reports offline streamers and forwards chat', async () => {
   assert.deepEqual(events.map((e) => e.type), ['message', 'delete']);
 });
 
+test('TikTokChat reports an account that does not exist', async (t) => {
+  const statuses = [];
+  const lib = {
+    WebcastEvent: {},
+    TikTokLiveConnection: class {
+      on() {}
+      async connect() {
+        throw new Error('[fetchRoomIdRoute] Failed to retrieve Room ID from all sources.\n  2. [fetchRoomInfoApiLiveRoute] API Error 19881007 (user_not_found)');
+      }
+    },
+  };
+  const tt = new TikTokChat({ loadLibrary: async () => lib, onEvent() {}, onStatus: (s) => statuses.push(s) });
+  t.after(() => tt.stop());
+  tt.start('nobody');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(statuses.at(-1), { status: 'error', detail: 'not-found' });
+  assert.ok(tt.timer, 'tries again later');
+});
+
 test('platform helpers in the settings', () => {
   assert.equal(normalizeTikTok('https://www.tiktok.com/@Some.User/live'), 'some.user');
   assert.equal(normalizeTikTok('@abc_1'), 'abc_1');
+  assert.equal(normalizeTikTok('www.tiktok.com/@some.user'), 'some.user');
+  assert.equal(normalizeTikTok('tiktok.com/@some.user/live'), 'some.user');
   const s = normalizeSettings({ channel: 'x', platforms: { tiktok: 'y' } });
   assert.deepEqual(activePlatforms(s), ['twitch', 'tiktok']);
   assert.deepEqual(normalizeSettings({}).platforms, { youtube: '', tiktok: '' });
