@@ -12,7 +12,9 @@ test('parseYouTubeInput understands handles, channel and video links', () => {
   assert.deepEqual(parseYouTubeInput('https://www.youtube.com/watch?v=jfKfPfyJRdk&t=3'), { videoId: 'jfKfPfyJRdk' });
   assert.deepEqual(parseYouTubeInput('https://youtu.be/jfKfPfyJRdk'), { videoId: 'jfKfPfyJRdk' });
   assert.deepEqual(parseYouTubeInput('https://www.youtube.com/live/jfKfPfyJRdk?si=x'), { videoId: 'jfKfPfyJRdk' });
-  assert.deepEqual(parseYouTubeInput('jfKfPfyJRdk'), { videoId: 'jfKfPfyJRdk' });
+  // 11 characters without a link: a video id or a channel name
+  assert.deepEqual(parseYouTubeInput('jfKfPfyJRdk'), { videoId: 'jfKfPfyJRdk', path: '/@jfKfPfyJRdk' });
+  assert.deepEqual(parseYouTubeInput('@küche·मेरा'), { path: '/@küche·मेरा' });
   assert.equal(parseYouTubeInput(''), null);
   assert.equal(parseYouTubeInput('https://example.com/x y'), null);
 });
@@ -153,6 +155,28 @@ test('YouTubeChat reports offline channels and skips the history batch', async (
   // from the history only the three newest recent messages show, marked as history
   assert.deepEqual(events.filter((e) => e.history).map((e) => e.id), ['h2', 'h3', 'h4']);
   assert.ok(events.some((e) => e.id === 'c1-msg' && !e.history));
+});
+
+test('YouTubeChat finds the live stream for channel ids and 11 character names', async () => {
+  const canonical = '<link rel="canonical" href="https://www.youtube.com/watch?v=abcdefghijk">';
+  const pages = {
+    // /channel/UC…/live comes without liveBroadcastDetails, so there is no isLiveNow
+    '/channel/UCabc/live': `<meta name="title" content="Stream">${canonical}"videoDetails":{"videoId":"abcdefghijk","isLive":true,"isLiveContent":true}`,
+    '/channel/UCsoon/live': `${canonical}"videoDetails":{"videoId":"abcdefghijk","isLiveContent":true,"isUpcoming":true}`,
+    '/watch?v=ElevenChars': '<meta name="title" content="">"playabilityStatus":{"status":"ERROR"}',
+    '/@ElevenChars/live': `<meta name="title" content="Stream">${canonical}"isLiveNow":true`,
+    '/watch?v=abcdefghijk': `<meta name="title" content="Video">${canonical}"playabilityStatus":{"status":"OK"}`,
+  };
+  const fetch = async (url) => {
+    const { pathname, search } = new URL(url);
+    return { ok: true, text: async () => pages[pathname + search] };
+  };
+  const yt = new YouTubeChat({ fetch, onEvent() {}, onStatus() {} });
+  const find = (input) => yt.findVideo(parseYouTubeInput(input));
+  assert.deepEqual(await find('youtube.com/channel/UCabc'), { videoId: 'abcdefghijk', title: 'Stream' });
+  assert.equal(await find('youtube.com/channel/UCsoon'), null);
+  assert.deepEqual(await find('ElevenChars'), { videoId: 'abcdefghijk', title: 'Stream' });
+  assert.deepEqual(await find('abcdefghijk'), { videoId: 'abcdefghijk', title: 'Video' });
 });
 
 test('TikTok chatParts places sticker emotes at their index', () => {

@@ -17,13 +17,13 @@ const HISTORY_MAX_AGE_MS = 120_000;
 
 /**
  * Works out what the user typed.
- * @returns {{ videoId: string } | { path: string } | null}
+ * @returns {{ videoId?: string, path?: string } | null} both for a bare 11 character word, which can be a video id or a channel name
  */
 export function parseYouTubeInput(input) {
   const raw = String(input ?? '').trim();
   if (!raw) return null;
-  if (/^[\w-]{11}$/.test(raw) && !raw.startsWith('@')) return { videoId: raw };
-  if (/^@[\w.\-·]+$/.test(raw)) return { path: `/${raw}` };
+  if (/^[\w-]{11}$/.test(raw) && !raw.startsWith('@')) return { videoId: raw, path: `/@${raw}` };
+  if (/^@[\p{L}\p{M}\p{N}_.\-·]+$/u.test(raw)) return { path: `/${raw}` };
 
   let url;
   try {
@@ -237,10 +237,14 @@ export class YouTubeChat {
     const url = target.videoId ? `https://www.youtube.com/watch?v=${target.videoId}` : `https://www.youtube.com${target.path}/live`;
     const html = await this.get(url);
     const title = decodeEntities(html.match(/<meta name="title" content="([^"]*)"/)?.[1] ?? '');
-    if (target.videoId) return { videoId: target.videoId, title };
+    if (target.videoId) {
+      const noSuchVideo = /"playabilityStatus":\{"status":"ERROR"/.test(html);
+      return noSuchVideo && target.path ? this.findVideo({ path: target.path }) : { videoId: target.videoId, title };
+    }
     if (/"(?:status|errorCode)":"(?:ERROR|NOT_FOUND)"/.test(html) && !/"videoId"/.test(html)) throw new Error('not-found');
     const canonical = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/);
-    if (!canonical || !/"isLiveNow":true/.test(html)) return null;
+    // pages opened by channel id (/channel/UC…) only have isLive
+    if (!canonical || !/"isLive(?:Now)?":true/.test(html)) return null;
     return { videoId: canonical[1], title };
   }
 
