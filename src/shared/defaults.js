@@ -190,7 +190,7 @@ export function normalizeYouTube(input) {
 export function normalizeTikTok(input) {
   return String(input ?? '')
     .trim()
-    .replace(/^https?:\/\/(www\.|m\.)?tiktok\.com\//i, '')
+    .replace(/^(https?:\/\/)?(www\.|m\.)?tiktok\.com\//i, '')
     .replace(/^@/, '')
     .split(/[/?#\s]/)[0]
     .toLowerCase();

@@ -167,8 +167,9 @@ export class TikTokChat {
       if (name === 'UserOfflineError' || /offline|not live|isn't online|LIVE has ended/i.test(text)) {
         this.onStatus({ status: 'offline' });
         this.later(run, OFFLINE_RETRY_MS);
-      } else if (name === 'InvalidUniqueIdError' || /user ?not ?found|doesn't exist|10221/i.test(text)) {
+      } else if (name === 'InvalidUniqueIdError' || /user[ _]?not[ _]?found|doesn't exist|10221/i.test(text)) {
         this.onStatus({ status: 'error', detail: 'not-found' });
+        this.later(run, OFFLINE_RETRY_MS * 5);
       } else if (/rate ?limit/i.test(text) || name === 'SignatureRateLimitError') {
         this.onStatus({ status: 'reconnecting', detail: 'rate-limit' });
         this.later(run, OFFLINE_RETRY_MS * 2);
